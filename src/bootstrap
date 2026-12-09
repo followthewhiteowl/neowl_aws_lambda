@@ -1,0 +1,5 @@
+#!/bin/sh
+# Point d'entrée du runtime custom Lambda : lance la boucle NeOwl.
+# exec -> les signaux vont directement au process owl.
+set -e
+exec /var/runtime/owl /var/task/handler.owl

@@ -1,0 +1,15 @@
+// app.owl — TA logique métier. C'est le seul fichier à écrire.
+// Reçoit l'évènement Lambda (déjà parsé en JSON), renvoie la réponse (JSON).
+
+PROCEDURE GereEvenement(event est un JSON) : JSON
+	// Une clé JSON absente vaut Null ; "" + ... la ramène à la chaîne vide.
+	nom est une chaîne = "" + event.nom
+	SI nom = "" ALORS
+		nom = "inconnu"
+	FIN
+
+	reponse est un JSON
+	reponse.message          = "Bonjour " + nom
+	reponse.traiteParRuntime = "OWL"
+	RENVOYER reponse
+FIN

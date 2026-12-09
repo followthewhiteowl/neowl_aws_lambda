@@ -1,0 +1,12 @@
+# Sortie des invocations de test
+reponse.json
+response.json
+
+# Binaires / archives éventuellement déposés en local (le Dockerfile tire owl de GHCR)
+owl
+*.tar.gz
+*.zip
+
+# Divers OS / éditeurs
+.DS_Store
+*.swp

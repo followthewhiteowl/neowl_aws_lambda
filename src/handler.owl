@@ -1,0 +1,61 @@
+// handler.owl — la boucle "runtime custom" d'AWS Lambda, en NeOwl.
+// Lancé dans le conteneur par bootstrap (owl handler.owl). Rien à modifier ici :
+// la logique métier vit dans app.owl (GereEvenement).
+
+// Préfixe commun à tous les endpoints : "2018-06-01" est la version figée de
+// l'API Runtime de Lambda (imposée par AWS, invariante) — pas une date à nous.
+PROCEDURE ApiBase() : chaîne
+	RENVOYER "/2018-06-01/runtime"
+FIN
+
+PROCEDURE PostReponse(api est une chaîne, requestId est une chaîne, corps est une chaîne)
+	req est un httpRequête
+	req..URL         = "http://" + api + ApiBase() + "/invocation/" + requestId + "/response"
+	req..Méthode     = httpPost
+	req..Contenu     = corps
+	req..ContentType = typeMimeJSON
+	HTTPEnvoie(req)
+FIN
+
+PROCEDURE PostErreur(api est une chaîne, requestId est une chaîne, message est une chaîne)
+	erreur est un JSON
+	erreur.errorMessage = message
+	erreur.errorType    = "Handler.Error"
+
+	req est un httpRequête
+	req..URL         = "http://" + api + ApiBase() + "/invocation/" + requestId + "/error"
+	req..Méthode     = httpPost
+	req..Contenu     = JSONVersChaîne(erreur, psdMinifie)
+	req..ContentType = typeMimeJSON
+	HTTPEnvoie(req)
+FIN
+
+PROCEDURE BoucleRuntime(api est une chaîne)
+	BOUCLE
+		// Réclame la prochaine invocation. Long-poll : Lambda peut faire
+		// attendre ce GET longtemps, d'où le timeout volontairement élevé.
+		demande est un httpRequête
+		demande..URL             = "http://" + api + ApiBase() + "/invocation/next"
+		demande..Méthode         = httpGet
+		demande..DuréeNonRéponse = 900000
+
+		invocation est un httpRéponse = HTTPEnvoie(demande)
+		requestId  est une chaîne     = invocation..Entête["Lambda-Runtime-Aws-Request-Id"]
+
+		QUAND EXCEPTION DANS
+			event    est un JSON = ChaîneVersJSON(invocation..Contenu)
+			resultat est un JSON = GereEvenement(event)
+			PostReponse(api, requestId, JSONVersChaîne(resultat, psdMinifie))
+		FAIRE
+			PostErreur(api, requestId, ExceptionInfo())
+		FIN
+	FIN
+FIN
+
+// L'adresse du serveur Runtime API est fournie par Lambda via la variable
+// AWS_LAMBDA_RUNTIME_API. Absente hors Lambda : on ne démarre pas la boucle,
+// pour que ce fichier reste inoffensif si on l'exécute en local.
+api est une chaîne = SysVariableEnvironnement("AWS_LAMBDA_RUNTIME_API")
+SI api <> "" ALORS
+	BoucleRuntime(api)
+FIN
